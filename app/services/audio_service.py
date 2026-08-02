@@ -2,7 +2,7 @@ from functools import lru_cache
 from transformers import pipeline
 from app.config import WHISPER_MODEL
 
-
+# Charge le modèle Whisper une seule fois (Singleton via @lru_cache)
 @lru_cache(maxsize=1)
 def get_whisper_pipeline():
     return pipeline("automatic-speech-recognition", model=WHISPER_MODEL)
