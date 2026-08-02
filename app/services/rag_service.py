@@ -21,6 +21,7 @@ def get_embedder():
     return SentenceTransformer(EMBEDDING_MODEL)
 
 # transforme toutes les règles en vecteurs
+@lru_cache(maxsize=1)
 def build_index(chunking):
     chunks = load_chunks(chunking)
     extrait = chunks[1:]

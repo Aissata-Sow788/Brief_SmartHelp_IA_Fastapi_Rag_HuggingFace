@@ -5,6 +5,8 @@ from fastapi import HTTPException
 from app.services.audio_service import transcribe_audio
 from app.config import MAX_FILE_SIZE_MB
 from app.services.image_service import classify_image
+from app.services.rag_service import build_index, search
+from app.services.ticket_service import determine_status
 
 router = APIRouter()
 
@@ -44,12 +46,23 @@ async def support_ticket(audio: Optional[UploadFile] = File(None),
         if text is not None:
                 print("text bien reçu")
 
+        matched_policy = None
+        texte_final = text if text else transcribed_text
+        if texte_final is not None:
+              vectors, chunks_rag = build_index("app/documents/faq_cgv.txt")
+              matched_policy = search(texte_final, vectors, chunks_rag)
 
-        return {"audio_filename": audio.filename if audio else None, 
-                "image_filename": image.filename if image else None,
-                "text_received": text if text else None,
-                "transcribed_text": transcribed_text if transcribed_text else None,
-                "image_diagnosis": image_diagnosis if image_diagnosis else None}
+
+        proposed_status = determine_status(matched_policy, image_diagnosis)
+        image_diagnosis_str = image_diagnosis[0]["label"] if image_diagnosis else None
+        
+
+        return TicketResponse(
+            transcribed_text=transcribed_text,
+            image_diagnosis=image_diagnosis_str,   
+            matched_policy=matched_policy,
+            proposed_status=proposed_status
+            )
 
 
 
