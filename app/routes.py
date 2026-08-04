@@ -46,8 +46,8 @@ async def support_ticket(audio: Optional[UploadFile] = File(None),
             matched_policy = None
             texte_final = text if text else transcribed_text
             if texte_final is not None:
-                vectors, chunks_rag = build_index("app/documents/faq_cgv.txt")
-                matched_policy = search(texte_final, vectors, chunks_rag)
+                collection = build_index("app/documents/faq_cgv.txt")
+                matched_policy = search(texte_final, collection)
 
             # Décision finale du statut + mise en forme de la réponse 
             proposed_status = determine_status(matched_policy, image_diagnosis)
@@ -59,9 +59,11 @@ async def support_ticket(audio: Optional[UploadFile] = File(None),
                 matched_policy=matched_policy,
                 proposed_status=proposed_status
                 )
+        
 
         except HTTPException:
             raise  # on laisse passer nos propres erreurs 400, déjà gérées
+          
 
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Erreur interne inattendue : {str(e)}")
