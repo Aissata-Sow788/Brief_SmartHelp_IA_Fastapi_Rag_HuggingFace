@@ -371,4 +371,7 @@ Chaque fonctionnalité a été développée, testée isolément, puis fusionnée
 
 ---
 
+## 11. Git Flow
+
+
 *Document rédigé dans le cadre du brief SmartHelp IA — projet de fin de parcours Web, Mobile & IA.*

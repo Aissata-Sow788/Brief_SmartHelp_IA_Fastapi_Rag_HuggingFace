@@ -1,55 +1,72 @@
 from functools import lru_cache
-from sentence_transformers import SentenceTransformer
-import numpy as np
+import chromadb
+from chromadb.utils import embedding_functions
+
 from app.config import EMBEDDING_MODEL
 
 
-# Lit le document CGV et le découpe en chunks (un chunk = une règle nettoyée)
+# Charge le document et le découpe en règles
 def load_chunks(filepath):
     with open(filepath, encoding="utf-8") as f:
         content = f.read()
+
+    # Découpage
     chunks = content.split("- Règle ")
 
-    # Retire les résidus de section ("---", titre suivant) collés en fin de chunk
     chunks_propres = []
-    for chunk in chunks:
-        netoye_chunk = "- Règle " + chunk.split("\n\n---")[0]
-        chunks_propres.append(netoye_chunk)
+    for chunk in chunks[1:]:  # Ignore l'en-tête
+        chunk = "- Règle " + chunk.split("\n\n---")[0].strip()
+        chunks_propres.append(chunk)
+
     return chunks_propres
 
 
-# Charge le modèle d'embeddings une seule fois (coûteux à recréer à chaque appel)
+# Initialise le client ChromaDB une seule fois
 @lru_cache(maxsize=1)
-def get_embedder():
-    return SentenceTransformer(EMBEDDING_MODEL)
+def get_chroma_client():
+    return chromadb.PersistentClient(path="./chroma_db")
 
 
-# Transforme toutes les règles en vecteurs numériques (embeddings)
-# @lru_cache : évite de recalculer les embeddings à chaque requête HTTP
+# Charge le modèle d'embeddings une seule fois
 @lru_cache(maxsize=1)
-def build_index(chunking):
-    chunks = load_chunks(chunking)
-    extrait = chunks[1:]  # on exclut le 1er élément : l'en-tête du document, pas une règle
-    embedder = get_embedder()
-    vectors = embedder.encode(extrait)
-    return vectors, extrait
+def get_embedding_function():
+    return embedding_functions.SentenceTransformerEmbeddingFunction(
+        model_name=EMBEDDING_MODEL
+    )
 
 
-# Trouve la règle la plus proche sémantiquement de la question du client
-def search(query, vectors, chunks, k=1):
-    embedder = get_embedder()
-    query_vector = embedder.encode([query])[0]
+# Crée ou récupère la collection ChromaDB
+@lru_cache(maxsize=1)
+def build_index(filepath):
+    client = get_chroma_client()
 
-    # Score de similarité entre la question et chaque règle indexée
-    scores = []
-    for vector in vectors:
-        score = cosine_similarity(query_vector, vector)
-        scores.append(score)
+    collection = client.get_or_create_collection(
+        name="faq_cgv",
+        embedding_function=get_embedding_function()
+    )
 
-    cet_index = np.argmax(scores)  # index du meilleur score
-    return chunks[cet_index]
+    # Indexe les règles uniquement si la collection est vide
+    if collection.count() == 0:
+        chunks = load_chunks(filepath)
+
+        collection.add(
+            ids=[f"chunk_{i}" for i in range(len(chunks))],
+            documents=chunks
+        )
+
+    return collection
 
 
-# Mesure la proximité sémantique entre deux vecteurs (proche de 1 = très similaire)
-def cosine_similarity(a, b):
-    return np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b))
+# Recherche la règle la plus pertinente
+def search(query, collection, k=1):
+    results = collection.query(
+        query_texts=[query],
+        n_results=k
+    )
+
+    # Aucun résultat trouvé
+    if not results["documents"] or not results["documents"][0]:
+        return None
+
+    # Retourne la meilleure correspondance
+    return results["documents"][0][0]
