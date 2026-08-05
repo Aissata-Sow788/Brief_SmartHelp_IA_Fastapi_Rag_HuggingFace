@@ -9,6 +9,7 @@ def determine_status(matched_policy, image_diagnosis):
     # (Python n'évalue pas "in matched_policy" si la première condition est déjà fausse)
     if matched_policy and "Refusé" in matched_policy:
         return TicketStatus.refusé
+    # on ne rembourse pas un dommage sans preuve visuelle
     elif matched_policy and "Remboursable" in matched_policy and image_diagnosis:
         return TicketStatus.remboursable
     else:

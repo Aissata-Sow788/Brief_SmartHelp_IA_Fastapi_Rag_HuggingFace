@@ -371,7 +371,38 @@ Chaque fonctionnalité a été développée, testée isolément, puis fusionnée
 
 ---
 
-## 11. Git Flow
+## Configuration CORS
+
+### Pourquoi utiliser CORS ?
+
+Le frontend Angular et le backend FastAPI fonctionnent sur deux serveurs différents pendant le développement :
+
+- Frontend Angular : `http://localhost:4200`
+- Backend FastAPI : `http://127.0.0.1:8000`
+
+Les navigateurs bloquent par défaut les requêtes provenant d'une origine différente pour des raisons de sécurité.  
+CORS (*Cross-Origin Resource Sharing*) permet d'autoriser le frontend à communiquer avec l'API.
+
+---
+
+### Mise en place dans FastAPI
+
+Le middleware CORS a été ajouté dans l'application FastAPI afin d'autoriser les requêtes provenant du frontend Angular.
+
+Exemple de configuration :
+
+```python
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:4200"
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 *Document rédigé dans le cadre du brief SmartHelp IA — projet de fin de parcours Web, Mobile & IA.*
