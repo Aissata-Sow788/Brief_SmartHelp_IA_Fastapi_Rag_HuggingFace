@@ -58,15 +58,15 @@ def build_index(filepath):
 
 
 # Recherche la règle la plus pertinente
-def search(query, collection, k=1):
+def search(query, collection, k=3):
     results = collection.query(
         query_texts=[query],
         n_results=k
     )
 
-    # Aucun résultat trouvé
+    print(results)
+
     if not results["documents"] or not results["documents"][0]:
         return None
 
-    # Retourne la meilleure correspondance
     return results["documents"][0][0]
