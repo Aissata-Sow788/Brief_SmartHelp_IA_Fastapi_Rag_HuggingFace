@@ -24,35 +24,47 @@ async def support_ticket(audio: Optional[UploadFile] = File(None),
                         raise HTTPException(status_code=400, detail="Le fichier audio n'est pas valide")
                     audio_bytes = await audio.read()
                     transcribed_text = transcribe_audio(audio_bytes)
-
-            #  Image : validation type + taille + classification ViT 
+            #  Image : validation type + taille + classification zero-shot (CLIP) 
             image_diagnosis = None
             if image is not None:
                     if not image.content_type.startswith("image/"):
                         raise HTTPException(status_code=400, detail="Le fichier image n'est pas valide")
-
+ 
                     image_bytes = await image.read()
                     size_mo = len(image_bytes) / (1024 * 1024)
                     if size_mo > MAX_FILE_SIZE_MB:
                         raise HTTPException(status_code=400, detail=f"Fichier trop lourd ({size_mo:.2f} Mo). Limite : {MAX_FILE_SIZE_MB} Mo.")
-
+ 
                     # ValueError = image illisible/corrompue -> transformée en erreur HTTP propre
                     try:
                         image_diagnosis = classify_image(image_bytes)
                     except ValueError as e:
                         raise HTTPException(status_code=400, detail=str(e))
-
-            #  RAG : texte saisi prioritaire sur le texte transcrit 
+ 
+            # image_diagnosis est maintenant un dict {"diagnostic":..., "defaut_detecte":..., "confidence":...}
+            # (et non plus une liste [{"label":..., "score":...}] comme l'ancien pipeline ViT)
+            image_diagnosis_str = image_diagnosis["diagnostic"] if image_diagnosis else None
+            
+            #  RAG : texte saisi/transcrit + diagnostic image combinés pour la recherche 
+            # Avant : seul texte_final (texte ou audio) alimentait la recherche, donc une photo
+            # envoyée seule (sans texte ni message vocal) ne déclenchait jamais aucune recherche RAG.
+            # On combine maintenant les deux signaux pour que le diagnostic visuel participe
+            # aussi à la recherche de la règle applicable.
             matched_policy = None
-            texte_final = text if text else transcribed_text
-            if texte_final is not None:
-                collection = build_index("app/documents/faq_cgv.txt")
+            collection = build_index("app/documents/faq_cgv.txt")
+
+            if text or transcribed_text:
+                texte_final = text if text else transcribed_text
                 matched_policy = search(texte_final, collection)
 
+
+            elif image_diagnosis_str:
+                matched_policy = search(image_diagnosis_str, collection)
+ 
             # Décision finale du statut + mise en forme de la réponse 
             proposed_status = determine_status(matched_policy, image_diagnosis)
-            image_diagnosis_str = image_diagnosis[0]["label"] if image_diagnosis else None
-
+            
+ 
             return TicketResponse(
                 transcribed_text=transcribed_text,
                 image_diagnosis=image_diagnosis_str,
@@ -60,10 +72,10 @@ async def support_ticket(audio: Optional[UploadFile] = File(None),
                 proposed_status=proposed_status
                 )
         
-
+        
         except HTTPException:
             raise  # on laisse passer nos propres erreurs 400, déjà gérées
           
-
+ 
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Erreur interne inattendue : {str(e)}")
