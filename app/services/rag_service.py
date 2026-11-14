@@ -1,8 +1,12 @@
 from functools import lru_cache
+import hashlib
+from pathlib import Path
 import chromadb
 from chromadb.utils import embedding_functions
 
 from app.config import EMBEDDING_MODEL
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 # Charge le document et le découpe en règles
@@ -21,10 +25,18 @@ def load_chunks(filepath):
     return chunks_propres
 
 
+def get_policy_by_id(filepath, rule_id):
+    prefix = f"- Règle {rule_id} "
+    for policy in load_chunks(filepath):
+        if policy.startswith(prefix):
+            return policy
+    raise ValueError(f"La règle {rule_id} est absente de la base de connaissances.")
+
+
 # Initialise le client ChromaDB une seule fois
 @lru_cache(maxsize=1)
 def get_chroma_client():
-    return chromadb.PersistentClient(path="./chroma_db")
+    return chromadb.PersistentClient(path=str(PROJECT_ROOT / "chroma_db"))
 
 
 # Charge le modèle d'embeddings une seule fois
@@ -39,9 +51,10 @@ def get_embedding_function():
 @lru_cache(maxsize=1)
 def build_index(filepath):
     client = get_chroma_client()
+    model_hash = hashlib.sha256(EMBEDDING_MODEL.encode("utf-8")).hexdigest()[:12]
 
     collection = client.get_or_create_collection(
-        name="faq_cgv",
+        name=f"faq_cgv_{model_hash}",
         embedding_function=get_embedding_function()
     )
 

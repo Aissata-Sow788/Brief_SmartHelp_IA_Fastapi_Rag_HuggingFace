@@ -7,8 +7,8 @@ load_dotenv()
 # Nom du modèle Whisper utilisé pour l'ASR (transcription audio)
 WHISPER_MODEL = os.getenv("WHISPER_MODEL", "openai/whisper-small")
 
-# Nom du modèle ViT utilisé pour la classification d'image
-VISION_MODEL = os.getenv("VISION_MODEL", "google/vit-base-patch16-224")
+# Modèle CLIP utilisé pour la classification zéro-shot des images
+VISION_MODEL = os.getenv("VISION_MODEL", "openai/clip-vit-base-patch32")
 
 # Taille maximale autorisée pour un fichier uploadé (en Mo)
 MAX_FILE_SIZE_MB = float(os.getenv("MAX_FILE_SIZE_MB", 5))

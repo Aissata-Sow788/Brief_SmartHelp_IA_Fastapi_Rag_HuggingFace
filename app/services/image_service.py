@@ -1,11 +1,15 @@
 from functools import lru_cache
 from transformers import pipeline
 from app.config import VISION_MODEL
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 import io
 
 
-# Charge le modèle ViT une seule fois (coûteux à recréer à chaque appel)
+class ImageDecodeError(ValueError):
+    pass
+
+
+# Charge le modèle CLIP une seule fois (coûteux à recréer à chaque appel)
 @lru_cache(maxsize=1)
 def get_vision_pipeline():
     return pipeline("zero-shot-image-classification", model=VISION_MODEL)
@@ -47,7 +51,10 @@ def classify_image(image_bytes: bytes) -> dict:
     Note : cette fonction est synchrone (le pipeline transformers est bloquant,
     contrairement à un appel HTTP async) — ne pas utiliser 'await' dessus dans routes.py.
     """
-    image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+    try:
+        image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise ImageDecodeError("Le fichier image est illisible ou corrompu.") from exc
 
     candidate_labels = list(CANDIDATE_LABELS.keys())
     results = get_vision_pipeline()(image, candidate_labels=candidate_labels)

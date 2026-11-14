@@ -127,17 +127,17 @@ Crée un fichier `.env` à la racine du projet (voir la [section 7](#7-variables
 ### 4.4 Lancer le serveur
 
 ```bash
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8002
 ```
 
-Le serveur démarre sur `http://127.0.0.1:8000`.
+Le serveur démarre sur `http://127.0.0.1:8002`.
 
 ### 4.5 Tester l'API via l'interface Swagger
 
 FastAPI génère automatiquement une interface de test dans le navigateur :
 
 ```
-http://127.0.0.1:8000/docs
+http://127.0.0.1:8002/docs
 ```
 
 Ouvre `POST /support-ticket`, clique sur **"Try it out"**, renseigne les champs (`audio`, `image`, et/ou `text`), puis **"Execute"**.
@@ -267,7 +267,7 @@ Changer un modèle ne nécessite de modifier que cette valeur — aucun changeme
 
 ### 8.1 Via l'interface Swagger (`/docs`)
 
-La méthode la plus simple : lance le serveur, va sur `http://127.0.0.1:8000/docs`, et teste directement dans le navigateur en uploadant de vrais fichiers.
+La méthode la plus simple : lance le serveur, va sur `http://127.0.0.1:8002/docs`, et teste directement dans le navigateur en uploadant de vrais fichiers.
 
 ### 8.2 Générer un fichier audio de test
 
@@ -378,7 +378,7 @@ Chaque fonctionnalité a été développée, testée isolément, puis fusionnée
 Le frontend Angular et le backend FastAPI fonctionnent sur deux serveurs différents pendant le développement :
 
 - Frontend Angular : `http://localhost:4200`
-- Backend FastAPI : `http://127.0.0.1:8000`
+- Backend FastAPI : `http://127.0.0.1:8002`
 
 Les navigateurs bloquent par défaut les requêtes provenant d'une origine différente pour des raisons de sécurité.  
 CORS (*Cross-Origin Resource Sharing*) permet d'autoriser le frontend à communiquer avec l'API.
